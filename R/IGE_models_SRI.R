@@ -161,17 +161,17 @@ var_dfs[[i]] <- md_vars_long
 allvars<-do.call("rbind",var_dfs)
 allvars$sd<-sqrt(allvars$value)
 
-subset_mods<-allvars[allvars$model==c("mod_stan_NB_Va","mod_stan_NB_Vahrosocsim",
+subset_mods<-allvars[allvars$model==c("mod_stan_NB_Va","mod_stan_NB_Vahro","mod_stan_NB_Vahrosocsim",
                                       "mod_stan_NB_VaIEHRO","mod_stan_IGE_NB_VA_fullIGE"),]
 
 subset_mods$variable<-factor(subset_mods$variable,levels=c("var_IGE","var_indirectE", "var_indirect","var_ss",
                                                            "var_hro","var_by","var_clan","var_mother","var_animal"))
 
 subset_mods$model<-factor(subset_mods$model,levels=c("mod_stan_IGE_NB_VA_fullIGE","mod_stan_NB_VaIEHRO",
-                                                        "mod_stan_NB_Vahrosocsim","mod_stan_NB_Va"))
+                                                        "mod_stan_NB_Vahrosocsim","mod_stan_NB_Vahro","mod_stan_NB_Va"))
 
 ####plot everything
-p_colors<-RColorBrewer::brewer.pal(8,"Dark2")[3:8]
+p_colors<-RColorBrewer::brewer.pal(8,"Dark2")[c(2,1,3,4,6)]
 
 pdf("./tables_figures/Fig2.pdf",width=11,height=9)
 ggplot(subset_mods,aes(y=variable,x = sd,colour =model)) +
@@ -179,9 +179,9 @@ ggplot(subset_mods,aes(y=variable,x = sd,colour =model)) +
   stat_pointinterval(position = position_dodge(0.7))+
   theme_classic()+
   #facet_grid(~model)+
-  scale_color_manual(name="Model",breaks = c("mod_stan_NB_Va","mod_stan_NB_Vahrosocsim",
+  scale_color_manual(name="Model",breaks = c("mod_stan_NB_Va","mod_stan_NB_Vahro","mod_stan_NB_Vahrosocsim",
                                              "mod_stan_NB_VaIEHRO","mod_stan_IGE_NB_VA_fullIGE"),
-                   labels=c("Baseline","Social similarity","IE","Full IGE"),values=p_colors)+
+                   labels=c("Baseline","HRO","Social similarity","IE","Full IGE"),values=p_colors)+
   scale_y_discrete(labels=c("Indirect genetic","Indirect environment","Indirect effects (total)","Social similarity","Shared environment",
                             "Cohort","Clan","Maternal","Additive genetic"))+
   ylab("")+
@@ -222,12 +222,40 @@ pars_df %>%
   bind_rows(.id = 'row.names') %>%
   spread(row.names, tab) -> tab1
 
-tab1<-tab1[c(1:6,16,7:9,14,10,15,12,13,11),c(1,3,4,5,2)]
-colnames(tab1)<-c("Parameter","VA only","Social similarity","Indirect effects","Indirect Genetic Effects")
+tab1<-tab1[c(1:6,16,7:9,14,10,15,12,13,11),c(1,3,4,5,6,2)]
+colnames(tab1)<-c("Parameter","VA only","HRO","Social similarity","Indirect effects","Indirect Genetic Effects")
 
 write.csv(tab1,file="./tables_figures/table1.csv",row.names = FALSE)
 
 ##convert random effect estimates to observed scale
+
+## Extract full posterior draws for observed-scale variance conversion
+
+md_vars_lst <- list()
+
+for (i in seq_along(models_list)) {
+  
+  # Extract all posterior draws
+  md_posterior <- rstan::extract(models_list[[i]])
+  
+  # Convert posterior draws to a dataframe
+  md_vars <- as.data.frame(models_list[[i]])
+  
+  # Add mu and theta (negative binomial shape parameter)
+  md_vars$mu <- md_posterior$b[, 1]
+  md_vars$theta <- md_posterior$shape
+  
+  # Add animal and IGE variances from the covariance matrix
+  if (grepl("IGE", names(models_list)[i])) {
+    IGE_Gmat <- as.data.frame(models_list[[i]], pars = "Sigma_A")
+    md_vars$var_animal <- IGE_Gmat$`Sigma_A[1,1]`
+    md_vars$var_IGE <- IGE_Gmat$`Sigma_A[2,2]`
+  }
+  
+  md_vars_lst[[i]] <- md_vars
+}
+
+names(md_vars_lst) <- names(models_list)
 
 add_obs_variances <- function(dat) {
   
@@ -296,11 +324,11 @@ row_names <- c("VA","VM","VClan","VCohort","VHRO","VSS","VIE","VIEE","VIGE")
 obs_var_table <- obs_var_table[row_order, , drop = FALSE]
 rownames(obs_var_table) <- row_names
 
-obs_var_table <- obs_var_table[, c("mod_stan_NB_Va","mod_stan_NB_Vahrosocsim","mod_stan_NB_VaIEHRO",
+obs_var_table <- obs_var_table[, c("mod_stan_NB_Va","mod_stan_NB_Vahro","mod_stan_NB_Vahrosocsim","mod_stan_NB_VaIEHRO",
 "mod_stan_IGE_NB_VA_fullIGE")]
 
-colnames(obs_var_table) <- c("Baseline","Social similarity","Indirect effects","IGE")
+colnames(obs_var_table) <- c("Baseline","HRO","Social similarity","Indirect effects","IGE")
 
-write.csv(obs_var_table,file="./tables_figures/table2.csv")
+write.csv(obs_var_table,file="./tables_figures/table2_R1.csv")
 
   
