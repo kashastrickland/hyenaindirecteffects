@@ -140,6 +140,7 @@ models_list <- models_list[sapply(models_list, function(x) inherits(get(x), "sta
 models_list <- setNames(lapply(models_list, get), models_list)
 
 var_dfs<-list()
+md_vars_lst <- list()
 
 for(i in 1:length(models_list)){
 md_posterior <- rstan::extract(models_list[[i]])
@@ -155,14 +156,19 @@ else{
 }
 md_vars_long<-reshape2::melt(md_vars)
 md_vars_long$model<-names(models_list[i])
+
+# Add mu and theta for observed-scale conversion
+md_vars$mu <- md_posterior$b[, 1]
+md_vars$theta <- md_posterior$shape
+
+md_vars_lst[[i]] <- md_vars
+
 var_dfs[[i]] <- md_vars_long
 }
 
 allvars<-do.call("rbind",var_dfs)
 allvars$sd<-sqrt(allvars$value)
-
-subset_mods<-allvars[allvars$model==c("mod_stan_NB_Va","mod_stan_NB_Vahro","mod_stan_NB_Vahrosocsim",
-                                      "mod_stan_NB_VaIEHRO","mod_stan_IGE_NB_VA_fullIGE"),]
+names(md_vars_lst) <- names(models_list)
 
 subset_mods$variable<-factor(subset_mods$variable,levels=c("var_IGE","var_indirectE", "var_indirect","var_ss",
                                                            "var_hro","var_by","var_clan","var_mother","var_animal"))
@@ -228,35 +234,7 @@ colnames(tab1)<-c("Parameter","VA only","HRO","Social similarity","Indirect effe
 write.csv(tab1,file="./tables_figures/table1.csv",row.names = FALSE)
 
 ##convert random effect estimates to observed scale
-
-## Extract full posterior draws for observed-scale variance conversion
-
-md_vars_lst <- list()
-
-for (i in seq_along(models_list)) {
-  
-  # Extract all posterior draws
-  md_posterior <- rstan::extract(models_list[[i]])
-  
-  # Convert posterior draws to a dataframe
-  md_vars <- as.data.frame(models_list[[i]])
-  
-  # Add mu and theta (negative binomial shape parameter)
-  md_vars$mu <- md_posterior$b[, 1]
-  md_vars$theta <- md_posterior$shape
-  
-  # Add animal and IGE variances from the covariance matrix
-  if (grepl("IGE", names(models_list)[i])) {
-    IGE_Gmat <- as.data.frame(models_list[[i]], pars = "Sigma_A")
-    md_vars$var_animal <- IGE_Gmat$`Sigma_A[1,1]`
-    md_vars$var_IGE <- IGE_Gmat$`Sigma_A[2,2]`
-  }
-  
-  md_vars_lst[[i]] <- md_vars
-}
-
-names(md_vars_lst) <- names(models_list)
-
+library(QGglmm)
 add_obs_variances <- function(dat) {
   
   var_cols <- grep("^var_", names(dat), value = TRUE)
