@@ -91,44 +91,44 @@ transformed parameters {
 }
 model {
   vector [N] mu;
-  matrix [N_animal,2] z_animal; // full vector of scaled breeding values
+  matrix [2,N_animal] z_animal; // full row vector of scaled breeding values
   row_vector[2] z_A_mu; // holds the mean BV of parents within loop below
   matrix [N_ParentsNoOffspring,2] z_A_ParentsNoOffspring_mean; // holds the mean BV of individuals with parents but no offspring
  
   int PO_i; // helpful for indexing
-  matrix[N_animal, 2] A;
+  matrix[2, N_animal] A;
 
   // dummy parent has a BV of 0
-  z_animal[1,] = rep_row_vector(0,2);
+  z_animal[,1] = rep_vector(0,2);
 
   // founders have BV drawn from a unit normal
   to_vector(z_A_NoParents) ~ normal( 0 , 1 );
-  z_animal[NoParents,] = z_A_NoParents;
+  z_animal[,NoParents] = z_A_NoParents;
 
   // Those with parents and offspring are looped over, to find the BV of the parents and take the average. The loop ensures the parents are done before their offspring. They then have a sampling variance around the mean of their parents BVs, determined by how many parents are know, and how inbred they are which is captured in MSsd
   for (i in 1:N_ParentsOffspring)
   {
     PO_i = ParentsOffspring[i];
  
-    z_A_mu = (z_animal[dam[PO_i],] + z_animal[sire[PO_i],])*0.5;
+    z_A_mu = (z_animal[,dam[PO_i]] + z_animal[,sire[PO_i]])*0.5;
     z_A_ParentsOffspring[i,] ~ normal( z_A_mu, MSsd[PO_i]);
-    z_animal[PO_i,] = z_A_ParentsOffspring[i,];
+    z_animal[,PO_i] = z_A_ParentsOffspring[i,];
   }
   
   // For all individual with parents but no offspring, they can be samples after the loop, but because they do not have offspring can be vectorised at end
-  z_A_ParentsNoOffspring_mean = (z_animal[dam[ParentsNoOffspring],] + z_animal[sire[ParentsNoOffspring],])*0.5;
+  z_A_ParentsNoOffspring_mean = (z_animal[,dam[ParentsNoOffspring]] + z_animal[,sire[ParentsNoOffspring]])*0.5;
   to_vector(z_A_ParentsNoOffspring) ~ normal( to_vector(z_A_ParentsNoOffspring_mean) , to_vector(MSsd_mat[ParentsNoOffspring,]));
-  z_animal[ParentsNoOffspring,] = z_A_ParentsNoOffspring ;
+  z_animal[,ParentsNoOffspring] = z_A_ParentsNoOffspring ;
   
-  A = z_animal * diag_pre_multiply(sd_animal, L_corr_A);
+  A = diag_pre_multiply(sd_animal, L_corr_A) * z_animal;
 
   mu = exp(X * b +  
       r_mother[mother_id] + 
       r_by[by_id] + 
       r_clan[clan_id] + 
       r_hro[hro_id] +
-      A[animal_id,1] + 
-      indirect_DM * (r_indirectE + A[indirect_id,2]));
+      A[1,animal_id] + 
+      indirect_DM * (r_indirectE + A[2,indirect_id]));
     
   Y ~ neg_binomial_2(mu, shape);
 
