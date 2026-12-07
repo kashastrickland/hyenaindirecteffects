@@ -4,7 +4,7 @@
 ## ------------------------------------------------------------
 
 data <- read.csv("data/lifehistory_clans_anon.csv", stringsAsFactors = FALSE)
-ped  <- read.csv("data/hyenapedigree_anon.csv", stringsAsFactors = FALSE,row.names = 1)
+ped  <- read.csv("data/hyenapedigree_anon.csv", stringsAsFactors = FALSE)
 
 ## Make sure IDs are character
 data$ID     <- as.character(data$ID)
