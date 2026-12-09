@@ -92,7 +92,7 @@ transformed parameters {
 model {
   vector [N] mu;
   matrix [2,N_animal] z_animal; // full row vector of scaled breeding values
-  row_vector[2] z_A_mu; // holds the mean BV of parents within loop below
+  vector[2] z_A_mu; // holds the mean BV of parents within loop below
   matrix [N_ParentsNoOffspring,2] z_A_ParentsNoOffspring_mean; // holds the mean BV of individuals with parents but no offspring
  
   int PO_i; // helpful for indexing
@@ -112,7 +112,7 @@ model {
  
     z_A_mu = (z_animal[,dam[PO_i]] + z_animal[,sire[PO_i]])*0.5;
     z_A_ParentsOffspring[i,] ~ normal( z_A_mu, MSsd[PO_i]);
-    z_animal[,PO_i] = z_A_ParentsOffspring[i,];
+    z_animal[,PO_i] = to_vector(z_A_ParentsOffspring[i,]);
   }
   
   // For all individual with parents but no offspring, they can be samples after the loop, but because they do not have offspring can be vectorised at end
@@ -127,8 +127,8 @@ model {
       r_by[by_id] + 
       r_clan[clan_id] + 
       r_hro[hro_id] +
-      A[1,animal_id] + 
-      indirect_DM * (r_indirectE + A[2,indirect_id]));
+      to_vector(A[1,animal_id]) + 
+      indirect_DM * (r_indirectE + to_vector(A[2,indirect_id])));
     
   Y ~ neg_binomial_2(mu, shape);
 
